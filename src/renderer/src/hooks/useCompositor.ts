@@ -54,8 +54,8 @@ export function useCompositor() {
         if (screenVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return
 
         const layout = useLayoutStore.getState()
-        const { videoFrameTheme } = useSettingsStore.getState()
-        const palette = getCompositorPalette(videoFrameTheme)
+        const { videoFrameTheme, videoGradientStart, videoGradientEnd } = useSettingsStore.getState()
+        const palette = getCompositorPalette(videoFrameTheme, videoGradientStart, videoGradientEnd)
         const frameLayout = computeFrameLayout(
           sourceW,
           sourceH,
@@ -65,14 +65,7 @@ export function useCompositor() {
         )
 
         // Background for the recorded composition (dark/light selectable)
-        const bgGradient = ctx.createRadialGradient(
-          frameLayout.canvas.w * 0.35,
-          frameLayout.canvas.h * 0.2,
-          0,
-          frameLayout.canvas.w * 0.35,
-          frameLayout.canvas.h * 0.2,
-          frameLayout.canvas.w * 0.9
-        )
+        const bgGradient = ctx.createLinearGradient(0, 0, frameLayout.canvas.w, frameLayout.canvas.h)
         bgGradient.addColorStop(0, palette.backdropStart)
         bgGradient.addColorStop(1, palette.backdropEnd)
         ctx.fillStyle = bgGradient
@@ -96,31 +89,50 @@ export function useCompositor() {
         ctx.fill()
         ctx.restore()
 
-        // Sidebar panel with subtle tint (matches app panel feeling)
-        const sidebarGradient = ctx.createLinearGradient(
-          frameLayout.sidebar.x,
-          frameLayout.sidebar.y,
-          frameLayout.sidebar.x + frameLayout.sidebar.w,
-          frameLayout.sidebar.y
-        )
-        sidebarGradient.addColorStop(0, palette.sidebarStart)
-        sidebarGradient.addColorStop(1, palette.sidebarEnd)
-        ctx.fillStyle = sidebarGradient
-        ctx.fillRect(
-          frameLayout.sidebar.x,
-          frameLayout.sidebar.y,
-          frameLayout.sidebar.w,
-          frameLayout.sidebar.h
-        )
+        // Unified shell stroke helps the screen + webcam feel like one card.
+        ctx.save()
+        ctx.strokeStyle = palette.shellStroke
+        ctx.lineWidth = 1
+        roundRectPath(ctx, shell.x + 0.5, shell.y + 0.5, shell.w - 1, shell.h - 1, shellRadius)
+        ctx.stroke()
+        ctx.restore()
 
         // Screen content with rounded corners and padding
-        const pad = Math.round(Math.max(8, frameLayout.screenContent.h * 0.012))
-        const screenRadius = Math.round(Math.max(8, frameLayout.screenContent.h * 0.01))
+        const pad = Math.round(Math.max(10, frameLayout.screenContent.h * 0.014))
+        const screenRadius = Math.round(Math.max(10, frameLayout.screenContent.h * 0.012))
         const sc = {
           x: frameLayout.screenContent.x + pad,
           y: frameLayout.screenContent.y + pad,
           w: frameLayout.screenContent.w - pad * 2,
           h: frameLayout.screenContent.h - pad * 2
+        }
+
+        // Shared panel fill behind the webcam area (instead of a hard-separated sidebar)
+        if (layout.webcamStyle !== 'hidden') {
+          const panelPad = Math.round(Math.max(10, frameLayout.sidebar.w * 0.05))
+          const webcamPanel = {
+            x: frameLayout.sidebar.x + panelPad,
+            y: frameLayout.sidebar.y + panelPad,
+            w: Math.max(1, frameLayout.sidebar.w - panelPad * 2),
+            h: Math.max(1, frameLayout.sidebar.h - panelPad * 2)
+          }
+          const panelRadius = Math.round(Math.max(12, webcamPanel.w * 0.08))
+          const sidebarGradient = ctx.createLinearGradient(
+            webcamPanel.x,
+            webcamPanel.y,
+            webcamPanel.x,
+            webcamPanel.y + webcamPanel.h
+          )
+          sidebarGradient.addColorStop(0, palette.webcamPanelStart)
+          sidebarGradient.addColorStop(1, palette.webcamPanelEnd)
+          ctx.save()
+          ctx.fillStyle = sidebarGradient
+          roundRectPath(ctx, webcamPanel.x, webcamPanel.y, webcamPanel.w, webcamPanel.h, panelRadius)
+          ctx.fill()
+          ctx.strokeStyle = palette.webcamPanelBorder
+          ctx.lineWidth = 1
+          ctx.stroke()
+          ctx.restore()
         }
 
         // Subtle shadow behind screen content
@@ -291,6 +303,7 @@ function computeFrameLayout(
   webcamHeightScale = 1
 ) {
   const viewportW = typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280
+  const outerPad = Math.round(Math.max(24, Math.min(OUTPUT_CANVAS_W, OUTPUT_CANVAS_H) * 0.035))
   const dividerW = 1
   const leftPanePx = Math.max(320, viewportW - paneWidthPx - dividerW)
   const sidebarToScreenRatio = Math.min(Math.max(paneWidthPx / leftPanePx, 0.12), 0.8)
@@ -301,7 +314,9 @@ function computeFrameLayout(
 
   const baseLayoutW = sourceW + dividerW + sidebarW
   const baseLayoutH = sourceH
-  const scale = Math.min(OUTPUT_CANVAS_W / baseLayoutW, OUTPUT_CANVAS_H / baseLayoutH)
+  const availableW = OUTPUT_CANVAS_W - outerPad * 2
+  const availableH = OUTPUT_CANVAS_H - outerPad * 2
+  const scale = Math.min(availableW / baseLayoutW, availableH / baseLayoutH)
 
   const contentW = Math.max(1, Math.round(baseLayoutW * scale))
   const contentH = Math.max(1, Math.round(baseLayoutH * scale))
@@ -392,15 +407,18 @@ function drawWebcamInSidebar(
 
 }
 
-function getCompositorPalette(theme: VideoFrameTheme) {
+function getCompositorPalette(theme: VideoFrameTheme, gradientStart?: string, gradientEnd?: string) {
+  const hasCustomGradient = isHexColor(gradientStart) && isHexColor(gradientEnd)
   if (theme === 'light') {
     return {
-      backdropStart: '#f8fbff',
-      backdropEnd: '#edf2fb',
+      backdropStart: hasCustomGradient ? gradientStart! : '#f8fbff',
+      backdropEnd: hasCustomGradient ? gradientEnd! : '#edf2fb',
       shellFill: '#ffffff',
       shellShadow: 'rgba(34, 52, 84, 0.12)',
-      sidebarStart: '#f7f9fd',
-      sidebarEnd: '#f1f5fb',
+      shellStroke: 'rgba(15, 23, 42, 0.06)',
+      webcamPanelStart: 'rgba(247, 249, 253, 0.92)',
+      webcamPanelEnd: 'rgba(241, 245, 251, 0.9)',
+      webcamPanelBorder: 'rgba(15, 23, 42, 0.08)',
       divider: 'rgba(31, 41, 55, 0.12)',
       screenShadow: 'rgba(15, 23, 42, 0.18)',
       screenBorder: 'rgba(15, 23, 42, 0.08)'
@@ -408,16 +426,22 @@ function getCompositorPalette(theme: VideoFrameTheme) {
   }
 
   return {
-    backdropStart: '#0f1219',
-    backdropEnd: '#090b10',
+    backdropStart: hasCustomGradient ? gradientStart! : '#0f1219',
+    backdropEnd: hasCustomGradient ? gradientEnd! : '#090b10',
     shellFill: '#11151d',
     shellShadow: 'rgba(0, 0, 0, 0.45)',
-    sidebarStart: '#141923',
-    sidebarEnd: '#121722',
+    shellStroke: 'rgba(255, 255, 255, 0.05)',
+    webcamPanelStart: 'rgba(20, 25, 35, 0.9)',
+    webcamPanelEnd: 'rgba(18, 23, 34, 0.88)',
+    webcamPanelBorder: 'rgba(255, 255, 255, 0.05)',
     divider: 'rgba(255, 255, 255, 0.08)',
     screenShadow: 'rgba(0, 0, 0, 0.42)',
     screenBorder: 'rgba(255, 255, 255, 0.07)'
   }
+}
+
+function isHexColor(value?: string): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 }
 
 function drawMirroredCover(
