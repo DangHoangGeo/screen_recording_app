@@ -1,0 +1,79 @@
+{
+  "name": "screencast-studio",
+  "version": "0.1.0",
+  "description": "A modern macOS screen recording app with webcam overlay",
+  "main": "./out/main/index.js",
+  "author": "",
+  "homepage": ".",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build:code": "electron-vite build",
+    "build": "npm run build:code && electron-builder --mac dir",
+    "dist": "npm run build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts,.tsx"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.0",
+    "framer-motion": "^11.0.0",
+    "immer": "^10.1.1",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@electron-toolkit/eslint-config-prettier": "^2.0.0",
+    "@electron-toolkit/eslint-config-ts": "^2.0.0",
+    "@electron-toolkit/preload": "^3.0.0",
+    "@electron-toolkit/tsconfig": "^1.0.1",
+    "@electron-toolkit/utils": "^3.0.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "electron": "^33.3.1",
+    "electron-builder": "^26.8.1",
+    "electron-vite": "^3.0.0",
+    "lucide-react": "^0.460.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^2.5.5",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.6"
+  },
+  "build": {
+    "appId": "com.screencast.studio",
+    "productName": "ScreenCast Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.video",
+      "identity": null,
+      "target": [
+        "dir"
+      ],
+      "extendInfo": {
+        "NSCameraUsageDescription": "ScreenCast Studio needs camera access for webcam overlay.",
+        "NSMicrophoneUsageDescription": "ScreenCast Studio needs microphone access to record your voice."
+      }
+    },
+    "extraResources": [
+      {
+        "from": "resources/tray-icon.png",
+        "to": "tray-icon.png"
+      },
+      {
+        "from": "resources/ffmpeg/ffmpeg",
+        "to": "ffmpeg/ffmpeg"
+      }
+    ]
+  }
+}

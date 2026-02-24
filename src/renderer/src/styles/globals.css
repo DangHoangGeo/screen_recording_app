@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@theme {
+  /* ---- Brand palette ---- */
+  --color-brand: oklch(62% 0.16 225);
+  --color-brand-dim: oklch(55% 0.13 220);
+  --color-brand-warm: oklch(78% 0.14 72);
+
+  /* ---- Neutral surface scale (light slate) ---- */
+  --color-surface-0: oklch(97% 0.01 240);
+  --color-surface-1: oklch(99% 0.005 240 / 0.86);
+  --color-surface-2: oklch(95% 0.02 235 / 0.92);
+  --color-surface-3: oklch(91% 0.03 230 / 0.95);
+  --color-border:    oklch(84% 0.02 235 / 0.9);
+
+  /* ---- Text ---- */
+  --color-text-primary:   oklch(22% 0.02 240);
+  --color-text-secondary: oklch(43% 0.03 235);
+  --color-text-muted:     oklch(58% 0.02 235);
+
+  /* ---- Accent / status ---- */
+  --color-rec:     oklch(65% 0.21 24);
+  --color-success: oklch(71% 0.16 160);
+  --color-warning: oklch(79% 0.16 84);
+
+  /* ---- Typography ---- */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* ---- Radius ---- */
+  --radius-sm:  4px;
+  --radius-md:  8px;
+  --radius-lg:  14px;
+  --radius-xl:  20px;
+  --radius-2xl: 28px;
+}
+
+:root {
+  --background: var(--color-surface-0);
+  --foreground: var(--color-text-primary);
+  --card: var(--color-surface-1);
+  --card-foreground: var(--color-text-primary);
+  --primary: var(--color-brand);
+  --primary-foreground: oklch(19% 0.02 240);
+  --secondary: var(--color-surface-2);
+  --secondary-foreground: var(--color-text-secondary);
+  --muted: var(--color-surface-2);
+  --muted-foreground: var(--color-text-muted);
+  --border: var(--color-border);
+  --input: var(--color-surface-2);
+  --ring: var(--color-brand);
+  --radius: 8px;
+}
+
+/* ---- Base resets ---- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+body {
+  background:
+    radial-gradient(900px 500px at 15% -5%, color-mix(in oklch, var(--color-brand) 18%, white) 0%, transparent 65%),
+    radial-gradient(700px 420px at 95% 0%, color-mix(in oklch, var(--color-brand-warm) 16%, white) 0%, transparent 70%),
+    linear-gradient(180deg, oklch(98.5% 0.008 240) 0%, oklch(96.5% 0.012 235) 100%);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  margin: 0;
+  overflow: hidden; /* Electron app — no scroll */
+}
+
+/* ---- macOS drag region for frameless window ---- */
+.drag-region {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--color-brand) 18%, var(--color-surface-3));
+}
+
+/* ---- Selection ---- */
+::selection {
+  background: color-mix(in oklch, var(--color-brand) 30%, transparent);
+}
+
+/* ---- Custom range slider ---- */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 20px;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  background: var(--color-surface-3);
+  height: 4px;
+  border-radius: 2px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-brand);
+  margin-top: -5px;
+  border: 2px solid white;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-brand) 22%, transparent);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand) 25%, transparent);
+}
+
+input[type="range"]::-webkit-slider-thumb:active {
+  transform: scale(1.05);
+}
+
+input[type="range"]:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+input[type="range"]:disabled::-webkit-slider-thumb {
+  background: var(--color-text-muted);
+}
