@@ -4,6 +4,12 @@ Open source macOS screen recording app with webcam overlay, microphone/system au
 
 This project is built with Electron, Vite, React, TypeScript, and FFmpeg, and is designed for creators, developers, educators, and teams who need a modern screen recorder for demos, tutorials, product walkthroughs, and presentation videos.
 
+## Screenshot
+
+Add your app screenshot at `docs/screenshots/studio.png` and GitHub will render it here:
+
+![ScreenCast Studio screenshot](docs/screenshots/studio.jpg)
+
 ## Why This App (and Who Should Find It)
 
 If you are searching for any of these, this project is likely relevant:
@@ -141,7 +147,7 @@ This makes the project useful for people searching for:
 Before publishing publicly, you should add:
 
 - `LICENSE` (MIT is common for Electron apps, but choose what fits your goals)
-- Screenshots/GIFs for the Studio and Export screens
+- Screenshots/GIFs for the Studio and Export screens (for example: `docs/screenshots/studio.png`)
 - A short roadmap in Issues or Projects
 - Contribution guidelines (`CONTRIBUTING.md`) if you want outside PRs
 
@@ -168,4 +174,3 @@ Issues and pull requests are welcome. If you report a bug, include:
 ## Related Search Terms (for discoverability)
 
 Open source screen recorder for macOS, screen recorder with webcam overlay, Loom alternative for developers, tutorial video recorder desktop app, product demo recorder Electron, React Electron screen capture app, screen + webcam + mic recorder, MP4 screen recorder with FFmpeg.
-
