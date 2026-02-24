@@ -14,8 +14,9 @@ export function useScreenCapture() {
 
   const selectSource = useCallback(
     async (source: DesktopSource) => {
-      // Stop any existing stream
-      useCaptureStore.getState().screenStream?.getTracks().forEach((t) => t.stop())
+      // Keep the current stream alive until the replacement stream is ready
+      // so the preview can crossfade instead of flashing to black.
+      const previousStream = useCaptureStore.getState().screenStream
 
       const systemAudioEnabled = useSettingsStore.getState().systemAudioEnabled
 
@@ -65,6 +66,7 @@ export function useScreenCapture() {
 
       setSelectedSource(source)
       setScreenStream(stream)
+      previousStream?.getTracks().forEach((t) => t.stop())
       return stream
     },
     [setSelectedSource, setScreenStream]
