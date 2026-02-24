@@ -12,6 +12,13 @@ interface SettingsPageProps {
 
 const webcamStyles: WebcamStyle[] = ['phone', 'circle', 'minimal', 'hidden']
 const webcamBorderColors = ['#ffffff', '#8f7cff', '#22c55e', '#f59e0b', '#ff5b5b', '#0ea5e9']
+const videoGradientPresets: Array<[string, string]> = [
+  ['#1b2540', '#0b0e15'],
+  ['#132a3d', '#09131f'],
+  ['#3b1d40', '#140a1f'],
+  ['#1d3b34', '#07130f'],
+  ['#2f1f17', '#140d08']
+]
 
 export function SettingsPage({ onClose }: SettingsPageProps) {
   const {
@@ -21,6 +28,8 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
     systemAudioEnabled,
     countdownEnabled,
     videoFrameTheme,
+    videoGradientStart,
+    videoGradientEnd,
     selectedMicId,
     selectedCamId,
     setQuality,
@@ -29,6 +38,8 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
     setSystemAudioEnabled,
     setCountdownEnabled,
     setVideoFrameTheme,
+    setVideoGradientStart,
+    setVideoGradientEnd,
     setSelectedMicId,
     setSelectedCamId
   } = useSettingsStore()
@@ -111,6 +122,60 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
                 <option value="dark">Dark</option>
                 <option value="light">Light</option>
               </select>
+            </Field>
+            <Field label="Final Video Gradient">
+              <div className="grid gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-1)] p-3 shadow-sm">
+                <div
+                  className="h-14 rounded-xl border border-[var(--color-border)]"
+                  style={{ background: `linear-gradient(135deg, ${videoGradientStart}, ${videoGradientEnd})` }}
+                />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1 block text-xs text-[var(--color-text-secondary)]">Start</span>
+                    <div className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 py-2">
+                      <input
+                        type="color"
+                        value={videoGradientStart}
+                        onChange={(e) => setVideoGradientStart(e.target.value)}
+                        className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <code className="text-xs text-[var(--color-text-secondary)]">{videoGradientStart}</code>
+                    </div>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs text-[var(--color-text-secondary)]">End</span>
+                    <div className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 py-2">
+                      <input
+                        type="color"
+                        value={videoGradientEnd}
+                        onChange={(e) => setVideoGradientEnd(e.target.value)}
+                        className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <code className="text-xs text-[var(--color-text-secondary)]">{videoGradientEnd}</code>
+                    </div>
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {videoGradientPresets.map(([start, end]) => {
+                    const isActive = start === videoGradientStart && end === videoGradientEnd
+                    return (
+                      <button
+                        key={`${start}-${end}`}
+                        type="button"
+                        onClick={() => {
+                          setVideoGradientStart(start)
+                          setVideoGradientEnd(end)
+                        }}
+                        className={`h-8 w-12 rounded-lg border transition-transform hover:scale-105 ${
+                          isActive ? 'border-[var(--color-text-primary)] shadow-sm' : 'border-[var(--color-border)]'
+                        }`}
+                        style={{ background: `linear-gradient(135deg, ${start}, ${end})` }}
+                        title={`${start} → ${end}`}
+                      />
+                    )
+                  })}
+                </div>
+              </div>
             </Field>
           </Section>
 
