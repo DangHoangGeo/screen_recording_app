@@ -71,75 +71,14 @@ export function useCompositor() {
         ctx.fillStyle = bgGradient
         ctx.fillRect(0, 0, frameLayout.canvas.w, frameLayout.canvas.h)
 
-        const shell = {
-          x: frameLayout.screenPane.x,
-          y: frameLayout.screenPane.y,
-          w: frameLayout.sidebar.x + frameLayout.sidebar.w - frameLayout.screenPane.x,
-          h: frameLayout.screenPane.h
-        }
-        const shellRadius = Math.round(Math.max(14, shell.h * 0.018))
-
-        // App-like shell panel behind screen + webcam pane
-        ctx.save()
-        ctx.shadowColor = palette.shellShadow
-        ctx.shadowBlur = Math.max(18, shell.h * 0.04)
-        ctx.shadowOffsetY = Math.max(6, shell.h * 0.012)
-        ctx.fillStyle = palette.shellFill
-        roundRectPath(ctx, shell.x, shell.y, shell.w, shell.h, shellRadius)
-        ctx.fill()
-        ctx.restore()
-
-        // Unified shell stroke helps the screen + webcam feel like one card.
-        ctx.save()
-        ctx.strokeStyle = palette.shellStroke
-        ctx.lineWidth = 1
-        roundRectPath(ctx, shell.x + 0.5, shell.y + 0.5, shell.w - 1, shell.h - 1, shellRadius)
-        ctx.stroke()
-        ctx.restore()
-
-        // Screen content with rounded corners and padding
-        const pad = Math.round(Math.max(10, frameLayout.screenContent.h * 0.014))
-        const screenRadius = Math.round(Math.max(10, frameLayout.screenContent.h * 0.012))
-        const sc = {
-          x: frameLayout.screenContent.x + pad,
-          y: frameLayout.screenContent.y + pad,
-          w: frameLayout.screenContent.w - pad * 2,
-          h: frameLayout.screenContent.h - pad * 2
-        }
-
-        // Shared panel fill behind the webcam area (instead of a hard-separated sidebar)
-        if (layout.webcamStyle !== 'hidden') {
-          const panelPad = Math.round(Math.max(10, frameLayout.sidebar.w * 0.05))
-          const webcamPanel = {
-            x: frameLayout.sidebar.x + panelPad,
-            y: frameLayout.sidebar.y + panelPad,
-            w: Math.max(1, frameLayout.sidebar.w - panelPad * 2),
-            h: Math.max(1, frameLayout.sidebar.h - panelPad * 2)
-          }
-          const panelRadius = Math.round(Math.max(12, webcamPanel.w * 0.08))
-          const sidebarGradient = ctx.createLinearGradient(
-            webcamPanel.x,
-            webcamPanel.y,
-            webcamPanel.x,
-            webcamPanel.y + webcamPanel.h
-          )
-          sidebarGradient.addColorStop(0, palette.webcamPanelStart)
-          sidebarGradient.addColorStop(1, palette.webcamPanelEnd)
-          ctx.save()
-          ctx.fillStyle = sidebarGradient
-          roundRectPath(ctx, webcamPanel.x, webcamPanel.y, webcamPanel.w, webcamPanel.h, panelRadius)
-          ctx.fill()
-          ctx.strokeStyle = palette.webcamPanelBorder
-          ctx.lineWidth = 1
-          ctx.stroke()
-          ctx.restore()
-        }
+        const sc = frameLayout.screenRect
+        const screenRadius = Math.round(Math.max(12, sc.h * 0.012))
 
         // Subtle shadow behind screen content
         ctx.save()
         ctx.shadowColor = palette.screenShadow
-        ctx.shadowBlur = pad * 2
-        ctx.shadowOffsetY = pad * 0.5
+        ctx.shadowBlur = Math.max(18, sc.h * 0.035)
+        ctx.shadowOffsetY = Math.max(6, sc.h * 0.012)
         ctx.fillStyle = '#000'
         roundRectPath(ctx, sc.x, sc.y, sc.w, sc.h, screenRadius)
         ctx.fill()
@@ -158,20 +97,6 @@ export function useCompositor() {
         ctx.lineWidth = 1
         roundRectPath(ctx, sc.x, sc.y, sc.w, sc.h, screenRadius)
         ctx.stroke()
-        ctx.restore()
-
-        // Sidebar divider line with subtle gradient
-        ctx.save()
-        const dividerGrad = ctx.createLinearGradient(
-          frameLayout.sidebar.x, 0,
-          frameLayout.sidebar.x, frameLayout.sidebar.h
-        )
-        dividerGrad.addColorStop(0, 'rgba(255, 255, 255, 0)')
-        dividerGrad.addColorStop(0.2, palette.divider)
-        dividerGrad.addColorStop(0.8, palette.divider)
-        dividerGrad.addColorStop(1, 'rgba(255, 255, 255, 0)')
-        ctx.fillStyle = dividerGrad
-        ctx.fillRect(frameLayout.sidebar.x, frameLayout.sidebar.y, 1, frameLayout.sidebar.h)
         ctx.restore()
 
         if (
@@ -303,49 +228,51 @@ function computeFrameLayout(
   webcamHeightScale = 1
 ) {
   const viewportW = typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280
-  const outerPad = Math.round(Math.max(24, Math.min(OUTPUT_CANVAS_W, OUTPUT_CANVAS_H) * 0.035))
-  const dividerW = 1
-  const leftPanePx = Math.max(320, viewportW - paneWidthPx - dividerW)
-  const sidebarToScreenRatio = Math.min(Math.max(paneWidthPx / leftPanePx, 0.12), 0.8)
-  const sidebarW =
+  const outerPad = Math.round(Math.max(20, Math.min(OUTPUT_CANVAS_W, OUTPUT_CANVAS_H) * 0.022))
+  const previewRatio = Math.min(Math.max(paneWidthPx / Math.max(480, viewportW), 0.12), 0.34)
+  let webcamW =
     style === 'hidden'
-      ? Math.max(72, Math.round(sourceW * 0.06))
-      : Math.max(120, Math.round(sourceW * sidebarToScreenRatio))
+      ? 0
+      : Math.round(Math.min(420, Math.max(220, OUTPUT_CANVAS_W * previewRatio * 0.92)))
+  const clampedHeightScale = Math.max(0.6, Math.min(1.2, webcamHeightScale || 1))
+  let webcamH = style === 'hidden'
+    ? 0
+    : style === 'circle'
+      ? webcamW
+      : Math.round(((webcamW * 16) / 9) * clampedHeightScale)
 
-  const baseLayoutW = sourceW + dividerW + sidebarW
-  const baseLayoutH = sourceH
-  const availableW = OUTPUT_CANVAS_W - outerPad * 2
+  if (style !== 'hidden') {
+    const maxWebcamH = OUTPUT_CANVAS_H - outerPad * 2
+    if (webcamH > maxWebcamH) {
+      const scale = maxWebcamH / webcamH
+      webcamH = Math.max(1, Math.round(webcamH * scale))
+      webcamW = Math.max(1, Math.round(webcamW * scale))
+    }
+  }
+
+  // Reserve only part of the webcam width so the screen stays large.
+  const rightReserve = style === 'hidden' ? 0 : Math.round(webcamW * 0.52)
+  const availableW = OUTPUT_CANVAS_W - outerPad * 2 - rightReserve
   const availableH = OUTPUT_CANVAS_H - outerPad * 2
-  const scale = Math.min(availableW / baseLayoutW, availableH / baseLayoutH)
-
-  const contentW = Math.max(1, Math.round(baseLayoutW * scale))
-  const contentH = Math.max(1, Math.round(baseLayoutH * scale))
-  const offsetX = Math.round((OUTPUT_CANVAS_W - contentW) / 2)
-  const offsetY = Math.round((OUTPUT_CANVAS_H - contentH) / 2)
-
-  const screenPaneW = Math.max(1, Math.round(sourceW * scale))
-  const scaledDividerW = Math.max(1, Math.round(dividerW * scale))
-  const sidebarScaledW = Math.max(1, contentW - screenPaneW - scaledDividerW)
+  const screenScale = Math.min(availableW / sourceW, availableH / sourceH)
+  const screenW = Math.max(1, Math.round(sourceW * screenScale))
+  const screenH = Math.max(1, Math.round(sourceH * screenScale))
+  const screenX = Math.round(outerPad + Math.max(0, (availableW - screenW) / 2))
+  const screenY = Math.round((OUTPUT_CANVAS_H - screenH) / 2)
 
   const canvas = { w: OUTPUT_CANVAS_W, h: OUTPUT_CANVAS_H }
-  const screenPane = { x: offsetX, y: offsetY, w: screenPaneW, h: contentH }
-  const sidebar = { x: offsetX + screenPaneW + scaledDividerW, y: offsetY, w: sidebarScaledW, h: contentH }
-  const screenContent = { ...screenPane }
+  const screenRect = { x: screenX, y: screenY, w: screenW, h: screenH }
 
-  const padding = Math.round(Math.max(4, sidebar.w * 0.025))
-  const webcamW = Math.max(120, sidebar.w - padding * 2)
-  const clampedHeightScale = Math.max(0.6, Math.min(1.2, webcamHeightScale || 1))
-  const webcamH =
-    style === 'circle' ? webcamW : Math.round(((webcamW * 16) / 9) * clampedHeightScale)
+  const webcamYPreferred = Math.round(screenY + (screenH - webcamH) / 2)
   const webcamRect = {
-    x: Math.round(sidebar.x + (sidebar.w - webcamW) / 2),
-    y: Math.round(sidebar.y + (sidebar.h - webcamH) / 2),
+    x: Math.round(OUTPUT_CANVAS_W - outerPad - webcamW),
+    y: Math.round(Math.max(outerPad, Math.min(OUTPUT_CANVAS_H - outerPad - webcamH, webcamYPreferred))),
     w: webcamW,
     h: webcamH,
     borderRadius: style === 'circle' ? Math.round(webcamW / 2) : style === 'phone' ? 28 : 8
   }
 
-  return { canvas, screenPane, screenContent, sidebar, webcamRect }
+  return { canvas, screenRect, webcamRect }
 }
 
 function roundRectPath(
@@ -384,10 +311,10 @@ function drawWebcamInSidebar(
 
   // Shadow/glow behind webcam for depth
   ctx.save()
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)'
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'
   ctx.shadowBlur = Math.max(8, w * 0.06)
   ctx.shadowOffsetY = Math.max(2, w * 0.02)
-  ctx.fillStyle = '#000'
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.01)'
   roundRectPath(ctx, x, y, w, h, borderRadius)
   ctx.fill()
   ctx.restore()

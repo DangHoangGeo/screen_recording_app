@@ -12,6 +12,8 @@ interface SettingsState {
   systemAudioEnabled: boolean
   countdownEnabled: boolean
   videoFrameTheme: VideoFrameTheme
+  videoGradientStart: string
+  videoGradientEnd: string
   selectedMicId: string | null
   selectedCamId: string | null
 
@@ -21,6 +23,8 @@ interface SettingsState {
   setSystemAudioEnabled: (v: boolean) => void
   setCountdownEnabled: (v: boolean) => void
   setVideoFrameTheme: (theme: VideoFrameTheme) => void
+  setVideoGradientStart: (color: string) => void
+  setVideoGradientEnd: (color: string) => void
   setSelectedMicId: (id: string | null) => void
   setSelectedCamId: (id: string | null) => void
 }
@@ -34,6 +38,8 @@ export const useSettingsStore = create<SettingsState>()(
       systemAudioEnabled: true,
       countdownEnabled: true,
       videoFrameTheme: 'dark',
+      videoGradientStart: '#1b2540',
+      videoGradientEnd: '#0b0e15',
       selectedMicId: null,
       selectedCamId: null,
 
@@ -43,6 +49,8 @@ export const useSettingsStore = create<SettingsState>()(
       setSystemAudioEnabled: (systemAudioEnabled) => set({ systemAudioEnabled }),
       setCountdownEnabled: (countdownEnabled) => set({ countdownEnabled }),
       setVideoFrameTheme: (videoFrameTheme) => set({ videoFrameTheme }),
+      setVideoGradientStart: (videoGradientStart) => set({ videoGradientStart }),
+      setVideoGradientEnd: (videoGradientEnd) => set({ videoGradientEnd }),
       setSelectedMicId: (selectedMicId) => set({ selectedMicId }),
       setSelectedCamId: (selectedCamId) => set({ selectedCamId })
     }),

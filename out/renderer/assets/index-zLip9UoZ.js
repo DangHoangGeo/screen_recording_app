@@ -20486,6 +20486,8 @@ const useSettingsStore = create()(
       systemAudioEnabled: true,
       countdownEnabled: true,
       videoFrameTheme: "dark",
+      videoGradientStart: "#1b2540",
+      videoGradientEnd: "#0b0e15",
       selectedMicId: null,
       selectedCamId: null,
       setQuality: (quality) => set({ quality }),
@@ -20494,6 +20496,8 @@ const useSettingsStore = create()(
       setSystemAudioEnabled: (systemAudioEnabled) => set({ systemAudioEnabled }),
       setCountdownEnabled: (countdownEnabled) => set({ countdownEnabled }),
       setVideoFrameTheme: (videoFrameTheme) => set({ videoFrameTheme }),
+      setVideoGradientStart: (videoGradientStart) => set({ videoGradientStart }),
+      setVideoGradientEnd: (videoGradientEnd) => set({ videoGradientEnd }),
       setSelectedMicId: (selectedMicId) => set({ selectedMicId }),
       setSelectedCamId: (selectedCamId) => set({ selectedCamId })
     }),
@@ -23639,12 +23643,46 @@ function clamp(v) {
 }
 const PreviewStage = reactExports.forwardRef(function PreviewStage2({ onOpenSourcePicker }, ref) {
   const videoRef = reactExports.useRef(null);
+  const [transitionOverlay, setTransitionOverlay] = reactExports.useState(null);
+  const [isVideoReady, setIsVideoReady] = reactExports.useState(false);
   const { screenStream, selectedSource } = useCaptureStore();
   reactExports.useImperativeHandle(ref, () => videoRef.current, [screenStream]);
   reactExports.useEffect(() => {
-    if (!videoRef.current) return;
-    videoRef.current.srcObject = screenStream ?? null;
+    const video = videoRef.current;
+    if (!video) return;
+    if (screenStream) {
+      const currentStream = video.srcObject;
+      if (currentStream && currentStream !== screenStream) {
+        const snapshot = captureVideoFrame(video);
+        if (snapshot) setTransitionOverlay(snapshot);
+      }
+      setIsVideoReady(false);
+    } else {
+      setTransitionOverlay(null);
+      setIsVideoReady(false);
+    }
+    video.srcObject = screenStream ?? null;
+    if (!screenStream) return;
+    const markReady = () => setIsVideoReady(true);
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+      setIsVideoReady(true);
+    } else {
+      video.addEventListener("loadeddata", markReady, { once: true });
+      video.addEventListener("canplay", markReady, { once: true });
+      video.addEventListener("playing", markReady, { once: true });
+    }
+    void video.play().catch(() => void 0);
+    return () => {
+      video.removeEventListener("loadeddata", markReady);
+      video.removeEventListener("canplay", markReady);
+      video.removeEventListener("playing", markReady);
+    };
   }, [screenStream]);
+  reactExports.useEffect(() => {
+    if (!transitionOverlay || !isVideoReady) return;
+    const timer = window.setTimeout(() => setTransitionOverlay(null), 240);
+    return () => window.clearTimeout(timer);
+  }, [transitionOverlay, isVideoReady]);
   if (!screenStream) {
     return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex-1 flex flex-col items-center justify-center gap-6 bg-[var(--color-surface-0)]", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-3 flex max-w-sm flex-col items-center gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface-1)]/90 p-8 text-center shadow-[0_24px_80px_rgba(44,63,96,0.12)] backdrop-blur-xl", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--color-brand)]/20 to-[var(--color-brand-warm)]/20", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Monitor, { size: 28, className: "text-[var(--color-text-muted)]" }) }),
@@ -23665,19 +23703,56 @@ const PreviewStage = reactExports.forwardRef(function PreviewStage2({ onOpenSour
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative flex-1 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-black shadow-[0_20px_70px_rgba(20,26,44,0.18)]", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-white/8 to-transparent z-[1]" }),
     /* @__PURE__ */ jsxRuntimeExports.jsx(
-      "video",
+      motion.video,
       {
         ref: videoRef,
         autoPlay: true,
         muted: true,
         playsInline: true,
+        initial: false,
+        animate: {
+          opacity: isVideoReady ? 1 : 0.9,
+          scale: isVideoReady ? 1 : 0.992,
+          filter: isVideoReady ? "blur(0px)" : "blur(1.5px)"
+        },
+        transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
         className: "w-full h-full object-contain"
       }
     ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(AnimatePresence, { children: transitionOverlay && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      motion.img,
+      {
+        src: transitionOverlay,
+        alt: "",
+        "aria-hidden": true,
+        initial: { opacity: 1, scale: 1 },
+        animate: {
+          opacity: isVideoReady ? 0 : 1,
+          scale: isVideoReady ? 1.01 : 1,
+          filter: isVideoReady ? "blur(4px)" : "blur(0px)"
+        },
+        exit: { opacity: 0 },
+        transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+        className: "pointer-events-none absolute inset-0 z-[1] h-full w-full object-contain"
+      },
+      transitionOverlay
+    ) }),
     selectedSource && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute bottom-3 left-3 z-[2] rounded-full border border-white/10 bg-black/55 px-3 py-1.5 text-xs font-medium text-white/85 backdrop-blur-md", children: selectedSource.name }),
     /* @__PURE__ */ jsxRuntimeExports.jsx(AnnotationLayer, {})
   ] });
 });
+function captureVideoFrame(video) {
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth === 0 || video.videoHeight === 0) {
+    return null;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.75);
+}
 const styleVariants = {
   phone: "rounded-2xl shadow-xl shadow-black/30",
   circle: "rounded-full shadow-2xl shadow-black/60",
@@ -23932,7 +24007,7 @@ function useScreenCapture() {
   }, [setSources]);
   const selectSource = reactExports.useCallback(
     async (source) => {
-      useCaptureStore.getState().screenStream?.getTracks().forEach((t) => t.stop());
+      const previousStream = useCaptureStore.getState().screenStream;
       const systemAudioEnabled = useSettingsStore.getState().systemAudioEnabled;
       let stream;
       try {
@@ -23974,6 +24049,7 @@ function useScreenCapture() {
       }
       setSelectedSource(source);
       setScreenStream(stream);
+      previousStream?.getTracks().forEach((t) => t.stop());
       return stream;
     },
     [setSelectedSource, setScreenStream]
@@ -24491,8 +24567,8 @@ function useCompositor() {
       const draw = () => {
         if (screenVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
         const layout2 = useLayoutStore.getState();
-        const { videoFrameTheme } = useSettingsStore.getState();
-        const palette = getCompositorPalette(videoFrameTheme);
+        const { videoFrameTheme, videoGradientStart, videoGradientEnd } = useSettingsStore.getState();
+        const palette = getCompositorPalette(videoFrameTheme, videoGradientStart, videoGradientEnd);
         const frameLayout2 = computeFrameLayout(
           sourceW,
           sourceH,
@@ -24500,60 +24576,17 @@ function useCompositor() {
           layout2.webcamStyle,
           layout2.webcamHeightScale
         );
-        const bgGradient = ctx.createRadialGradient(
-          frameLayout2.canvas.w * 0.35,
-          frameLayout2.canvas.h * 0.2,
-          0,
-          frameLayout2.canvas.w * 0.35,
-          frameLayout2.canvas.h * 0.2,
-          frameLayout2.canvas.w * 0.9
-        );
+        const bgGradient = ctx.createLinearGradient(0, 0, frameLayout2.canvas.w, frameLayout2.canvas.h);
         bgGradient.addColorStop(0, palette.backdropStart);
         bgGradient.addColorStop(1, palette.backdropEnd);
         ctx.fillStyle = bgGradient;
         ctx.fillRect(0, 0, frameLayout2.canvas.w, frameLayout2.canvas.h);
-        const shell = {
-          x: frameLayout2.screenPane.x,
-          y: frameLayout2.screenPane.y,
-          w: frameLayout2.sidebar.x + frameLayout2.sidebar.w - frameLayout2.screenPane.x,
-          h: frameLayout2.screenPane.h
-        };
-        const shellRadius = Math.round(Math.max(14, shell.h * 0.018));
-        ctx.save();
-        ctx.shadowColor = palette.shellShadow;
-        ctx.shadowBlur = Math.max(18, shell.h * 0.04);
-        ctx.shadowOffsetY = Math.max(6, shell.h * 0.012);
-        ctx.fillStyle = palette.shellFill;
-        roundRectPath(ctx, shell.x, shell.y, shell.w, shell.h, shellRadius);
-        ctx.fill();
-        ctx.restore();
-        const sidebarGradient = ctx.createLinearGradient(
-          frameLayout2.sidebar.x,
-          frameLayout2.sidebar.y,
-          frameLayout2.sidebar.x + frameLayout2.sidebar.w,
-          frameLayout2.sidebar.y
-        );
-        sidebarGradient.addColorStop(0, palette.sidebarStart);
-        sidebarGradient.addColorStop(1, palette.sidebarEnd);
-        ctx.fillStyle = sidebarGradient;
-        ctx.fillRect(
-          frameLayout2.sidebar.x,
-          frameLayout2.sidebar.y,
-          frameLayout2.sidebar.w,
-          frameLayout2.sidebar.h
-        );
-        const pad = Math.round(Math.max(8, frameLayout2.screenContent.h * 0.012));
-        const screenRadius = Math.round(Math.max(8, frameLayout2.screenContent.h * 0.01));
-        const sc = {
-          x: frameLayout2.screenContent.x + pad,
-          y: frameLayout2.screenContent.y + pad,
-          w: frameLayout2.screenContent.w - pad * 2,
-          h: frameLayout2.screenContent.h - pad * 2
-        };
+        const sc = frameLayout2.screenRect;
+        const screenRadius = Math.round(Math.max(12, sc.h * 0.012));
         ctx.save();
         ctx.shadowColor = palette.screenShadow;
-        ctx.shadowBlur = pad * 2;
-        ctx.shadowOffsetY = pad * 0.5;
+        ctx.shadowBlur = Math.max(18, sc.h * 0.035);
+        ctx.shadowOffsetY = Math.max(6, sc.h * 0.012);
         ctx.fillStyle = "#000";
         roundRectPath(ctx, sc.x, sc.y, sc.w, sc.h, screenRadius);
         ctx.fill();
@@ -24568,20 +24601,6 @@ function useCompositor() {
         ctx.lineWidth = 1;
         roundRectPath(ctx, sc.x, sc.y, sc.w, sc.h, screenRadius);
         ctx.stroke();
-        ctx.restore();
-        ctx.save();
-        const dividerGrad = ctx.createLinearGradient(
-          frameLayout2.sidebar.x,
-          0,
-          frameLayout2.sidebar.x,
-          frameLayout2.sidebar.h
-        );
-        dividerGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
-        dividerGrad.addColorStop(0.2, palette.divider);
-        dividerGrad.addColorStop(0.8, palette.divider);
-        dividerGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-        ctx.fillStyle = dividerGrad;
-        ctx.fillRect(frameLayout2.sidebar.x, frameLayout2.sidebar.y, 1, frameLayout2.sidebar.h);
         ctx.restore();
         if (webcamVideo && webcamVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && layout2.webcamStyle !== "hidden") {
           drawWebcamInSidebar(
@@ -24683,36 +24702,38 @@ function denormalizePoint(point, rect) {
 }
 function computeFrameLayout(sourceW, sourceH, paneWidthPx, style, webcamHeightScale = 1) {
   const viewportW = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
-  const dividerW = 1;
-  const leftPanePx = Math.max(320, viewportW - paneWidthPx - dividerW);
-  const sidebarToScreenRatio = Math.min(Math.max(paneWidthPx / leftPanePx, 0.12), 0.8);
-  const sidebarW = style === "hidden" ? Math.max(72, Math.round(sourceW * 0.06)) : Math.max(120, Math.round(sourceW * sidebarToScreenRatio));
-  const baseLayoutW = sourceW + dividerW + sidebarW;
-  const baseLayoutH = sourceH;
-  const scale2 = Math.min(OUTPUT_CANVAS_W / baseLayoutW, OUTPUT_CANVAS_H / baseLayoutH);
-  const contentW = Math.max(1, Math.round(baseLayoutW * scale2));
-  const contentH = Math.max(1, Math.round(baseLayoutH * scale2));
-  const offsetX = Math.round((OUTPUT_CANVAS_W - contentW) / 2);
-  const offsetY = Math.round((OUTPUT_CANVAS_H - contentH) / 2);
-  const screenPaneW = Math.max(1, Math.round(sourceW * scale2));
-  const scaledDividerW = Math.max(1, Math.round(dividerW * scale2));
-  const sidebarScaledW = Math.max(1, contentW - screenPaneW - scaledDividerW);
-  const canvas = { w: OUTPUT_CANVAS_W, h: OUTPUT_CANVAS_H };
-  const screenPane = { x: offsetX, y: offsetY, w: screenPaneW, h: contentH };
-  const sidebar = { x: offsetX + screenPaneW + scaledDividerW, y: offsetY, w: sidebarScaledW, h: contentH };
-  const screenContent = { ...screenPane };
-  const padding = Math.round(Math.max(4, sidebar.w * 0.025));
-  const webcamW = Math.max(120, sidebar.w - padding * 2);
+  const outerPad = Math.round(Math.max(20, Math.min(OUTPUT_CANVAS_W, OUTPUT_CANVAS_H) * 0.022));
+  const previewRatio = Math.min(Math.max(paneWidthPx / Math.max(480, viewportW), 0.12), 0.34);
+  let webcamW = style === "hidden" ? 0 : Math.round(Math.min(420, Math.max(220, OUTPUT_CANVAS_W * previewRatio * 0.92)));
   const clampedHeightScale = Math.max(0.6, Math.min(1.2, webcamHeightScale || 1));
-  const webcamH = style === "circle" ? webcamW : Math.round(webcamW * 16 / 9 * clampedHeightScale);
+  let webcamH = style === "hidden" ? 0 : style === "circle" ? webcamW : Math.round(webcamW * 16 / 9 * clampedHeightScale);
+  if (style !== "hidden") {
+    const maxWebcamH = OUTPUT_CANVAS_H - outerPad * 2;
+    if (webcamH > maxWebcamH) {
+      const scale2 = maxWebcamH / webcamH;
+      webcamH = Math.max(1, Math.round(webcamH * scale2));
+      webcamW = Math.max(1, Math.round(webcamW * scale2));
+    }
+  }
+  const rightReserve = style === "hidden" ? 0 : Math.round(webcamW * 0.52);
+  const availableW = OUTPUT_CANVAS_W - outerPad * 2 - rightReserve;
+  const availableH = OUTPUT_CANVAS_H - outerPad * 2;
+  const screenScale = Math.min(availableW / sourceW, availableH / sourceH);
+  const screenW = Math.max(1, Math.round(sourceW * screenScale));
+  const screenH = Math.max(1, Math.round(sourceH * screenScale));
+  const screenX = Math.round(outerPad + Math.max(0, (availableW - screenW) / 2));
+  const screenY = Math.round((OUTPUT_CANVAS_H - screenH) / 2);
+  const canvas = { w: OUTPUT_CANVAS_W, h: OUTPUT_CANVAS_H };
+  const screenRect = { x: screenX, y: screenY, w: screenW, h: screenH };
+  const webcamYPreferred = Math.round(screenY + (screenH - webcamH) / 2);
   const webcamRect = {
-    x: Math.round(sidebar.x + (sidebar.w - webcamW) / 2),
-    y: Math.round(sidebar.y + (sidebar.h - webcamH) / 2),
+    x: Math.round(OUTPUT_CANVAS_W - outerPad - webcamW),
+    y: Math.round(Math.max(outerPad, Math.min(OUTPUT_CANVAS_H - outerPad - webcamH, webcamYPreferred))),
     w: webcamW,
     h: webcamH,
     borderRadius: style === "circle" ? Math.round(webcamW / 2) : style === "phone" ? 28 : 8
   };
-  return { canvas, screenPane, screenContent, sidebar, webcamRect };
+  return { canvas, screenRect, webcamRect };
 }
 function roundRectPath(ctx, x, y, w, h, r2) {
   const radius = Math.max(0, Math.min(r2, Math.min(w, h) / 2));
@@ -24732,10 +24753,10 @@ function drawWebcamInSidebar(ctx, webcamVideo, rect, style, canvasW, borderWidth
   const { x, y, w, h, borderRadius } = rect;
   const stroke = Math.max(1, Math.round((borderWidth || 1) * (canvasW / 1280)));
   ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
   ctx.shadowBlur = Math.max(8, w * 0.06);
   ctx.shadowOffsetY = Math.max(2, w * 0.02);
-  ctx.fillStyle = "#000";
+  ctx.fillStyle = "rgba(0, 0, 0, 0.01)";
   roundRectPath(ctx, x, y, w, h, borderRadius);
   ctx.fill();
   ctx.restore();
@@ -24751,31 +24772,39 @@ function drawWebcamInSidebar(ctx, webcamVideo, rect, style, canvasW, borderWidth
   ctx.stroke();
   ctx.restore();
 }
-function getCompositorPalette(theme) {
+function getCompositorPalette(theme, gradientStart, gradientEnd) {
+  const hasCustomGradient = isHexColor(gradientStart) && isHexColor(gradientEnd);
   if (theme === "light") {
     return {
-      backdropStart: "#f8fbff",
-      backdropEnd: "#edf2fb",
+      backdropStart: hasCustomGradient ? gradientStart : "#f8fbff",
+      backdropEnd: hasCustomGradient ? gradientEnd : "#edf2fb",
       shellFill: "#ffffff",
       shellShadow: "rgba(34, 52, 84, 0.12)",
-      sidebarStart: "#f7f9fd",
-      sidebarEnd: "#f1f5fb",
+      shellStroke: "rgba(15, 23, 42, 0.06)",
+      webcamPanelStart: "rgba(247, 249, 253, 0.92)",
+      webcamPanelEnd: "rgba(241, 245, 251, 0.9)",
+      webcamPanelBorder: "rgba(15, 23, 42, 0.08)",
       divider: "rgba(31, 41, 55, 0.12)",
       screenShadow: "rgba(15, 23, 42, 0.18)",
       screenBorder: "rgba(15, 23, 42, 0.08)"
     };
   }
   return {
-    backdropStart: "#0f1219",
-    backdropEnd: "#090b10",
+    backdropStart: hasCustomGradient ? gradientStart : "#0f1219",
+    backdropEnd: hasCustomGradient ? gradientEnd : "#090b10",
     shellFill: "#11151d",
     shellShadow: "rgba(0, 0, 0, 0.45)",
-    sidebarStart: "#141923",
-    sidebarEnd: "#121722",
+    shellStroke: "rgba(255, 255, 255, 0.05)",
+    webcamPanelStart: "rgba(20, 25, 35, 0.9)",
+    webcamPanelEnd: "rgba(18, 23, 34, 0.88)",
+    webcamPanelBorder: "rgba(255, 255, 255, 0.05)",
     divider: "rgba(255, 255, 255, 0.08)",
     screenShadow: "rgba(0, 0, 0, 0.42)",
     screenBorder: "rgba(255, 255, 255, 0.07)"
   };
+}
+function isHexColor(value) {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 }
 function drawMirroredCover(ctx, video, x, y, w, h) {
   const srcW = video.videoWidth || w;
@@ -25066,6 +25095,13 @@ async function waitForVideoReady(video, timeoutMs = 3e3) {
 }
 const webcamStyles = ["phone", "circle", "minimal", "hidden"];
 const webcamBorderColors = ["#ffffff", "#8f7cff", "#22c55e", "#f59e0b", "#ff5b5b", "#0ea5e9"];
+const videoGradientPresets = [
+  ["#1b2540", "#0b0e15"],
+  ["#132a3d", "#09131f"],
+  ["#3b1d40", "#140a1f"],
+  ["#1d3b34", "#07130f"],
+  ["#2f1f17", "#140d08"]
+];
 function SettingsPage({ onClose }) {
   const {
     quality,
@@ -25074,6 +25110,8 @@ function SettingsPage({ onClose }) {
     systemAudioEnabled,
     countdownEnabled,
     videoFrameTheme,
+    videoGradientStart,
+    videoGradientEnd,
     selectedMicId,
     selectedCamId,
     setQuality,
@@ -25082,6 +25120,8 @@ function SettingsPage({ onClose }) {
     setSystemAudioEnabled,
     setCountdownEnabled,
     setVideoFrameTheme,
+    setVideoGradientStart,
+    setVideoGradientEnd,
     setSelectedMicId,
     setSelectedCamId
   } = useSettingsStore();
@@ -25174,7 +25214,65 @@ function SettingsPage({ onClose }) {
                   /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "light", children: "Light" })
                 ]
               }
-            ) })
+            ) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Field, { label: "Final Video Gradient", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-1)] p-3 shadow-sm", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "div",
+                {
+                  className: "h-14 rounded-xl border border-[var(--color-border)]",
+                  style: { background: `linear-gradient(135deg, ${videoGradientStart}, ${videoGradientEnd})` }
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid gap-3 sm:grid-cols-2", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1 block text-xs text-[var(--color-text-secondary)]", children: "Start" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 py-2", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "input",
+                      {
+                        type: "color",
+                        value: videoGradientStart,
+                        onChange: (e) => setVideoGradientStart(e.target.value),
+                        className: "h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
+                      }
+                    ),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("code", { className: "text-xs text-[var(--color-text-secondary)]", children: videoGradientStart })
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1 block text-xs text-[var(--color-text-secondary)]", children: "End" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2 py-2", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "input",
+                      {
+                        type: "color",
+                        value: videoGradientEnd,
+                        onChange: (e) => setVideoGradientEnd(e.target.value),
+                        className: "h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
+                      }
+                    ),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("code", { className: "text-xs text-[var(--color-text-secondary)]", children: videoGradientEnd })
+                  ] })
+                ] })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-wrap gap-2", children: videoGradientPresets.map(([start, end]) => {
+                const isActive = start === videoGradientStart && end === videoGradientEnd;
+                return /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => {
+                      setVideoGradientStart(start);
+                      setVideoGradientEnd(end);
+                    },
+                    className: `h-8 w-12 rounded-lg border transition-transform hover:scale-105 ${isActive ? "border-[var(--color-text-primary)] shadow-sm" : "border-[var(--color-border)]"}`,
+                    style: { background: `linear-gradient(135deg, ${start}, ${end})` },
+                    title: `${start} → ${end}`
+                  },
+                  `${start}-${end}`
+                );
+              }) })
+            ] }) })
           ] }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs(Section, { title: "Audio", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(
